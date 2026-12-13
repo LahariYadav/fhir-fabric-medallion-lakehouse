@@ -26,9 +26,8 @@ Incremental ingestion of FHIR resources (Patient, Encounter, Observation, Condit
 ## Setup
 
 1. In Fabric, open **Source control** and update the workspace from Git.
-2. Upload the four files in `config/` to `lh_process_control` under `Files/config/`.
-3. Run `nb_setup`. Run it again after any config change.
-4. Run `nb_landing`.
+2. Run `nb_setup`. It creates and fills the control tables; run it again after changing its seed rows.
+3. Run `nb_landing`.
 
 ## Landing
 
@@ -44,7 +43,7 @@ Incremental ingestion of FHIR resources (Patient, Encounter, Observation, Condit
   time, record count and file path. `audit_log` has one row per endpoint per run.
 - **Watermark:** moves only after the pages are saved.
 
-Set `response_format` to `xml` in the landing config to store XML responses.
+Set `response_format` to `xml` in `landingBronze_control` to store XML responses.
 
 ## Table relationships
 

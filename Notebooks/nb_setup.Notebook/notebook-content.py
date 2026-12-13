@@ -12,14 +12,14 @@
 # MARKDOWN ********************
 
 # # nb_setup
-# Creates the control, state and log tables in `lh_process_control`.
+# Creates the process control tables in `lh_process_control`. No files need to be uploaded.
 #
-# Before running, upload the repo's `config/*.json` files to `lh_process_control` under `Files/config/`.
-# Control tables are overwritten from those files on every run. State and log tables are only created if missing.
+# `source_control` and `landingBronze_control` are overwritten from the definitions below on every run, so change
+# them here. State and log tables are only created if missing.
 
 # PARAMETERS CELL ********************
 
-config_folder = "Files/config"
+environment = "dev"
 
 # METADATA ********************
 
@@ -39,36 +39,49 @@ config_folder = "Files/config"
 # META   "language_group": "synapse_pyspark"
 # META }
 
+# MARKDOWN ********************
+
+# ## Seed rows
+# The only place where the source and its endpoints are defined. Add an endpoint by adding it to `ENDPOINTS`.
+
 # CELL ********************
 
-CONTROL_FILES = {
-    "source_control": "source_control.json",
-    "landingBronze_control": "landing_control.json",
-    "silver_config": "silver_config.json",
-    "gold_control": "gold_control.json",
-}
-STATE_TABLES = ["watermark_log", "audit_log", "api_call_log"]
+SOURCES = [
+    {"source_id": 1, "source_name": "hapi_fhir", "base_url": "https://hapi.fhir.org/baseR4",
+     "auth_type": "none", "secret_ref": None},
+]
 
+# In load order.
+ENDPOINTS = ["Patient", "Encounter", "Observation", "Condition"]
 
-def read_config_file(file_name):
-    path = f"{lakehouse_path('control')}/{config_folder}/{file_name}"
-    return json.loads(notebookutils.fs.head(path, 1024 * 1024))
+LANDING = [
+    {"id": order, "source_id": 1, "endpoint": endpoint, "url": None,
+     "api_parameters": json.dumps({"_count": 100, "_sort": "_lastUpdated"}), "response_format": "json",
+     "watermark_column": "_lastUpdated", "incremental_days": 3, "overlap_minutes": 5, "max_pages": 0,
+     "load_order": order, "destination_bronze_table": endpoint.lower(), "schema": "dbo", "bronze_load": "append"}
+    for order, endpoint in enumerate(ENDPOINTS, start=1)
+]
 
+# METADATA ********************
 
-for table, file_name in CONTROL_FILES.items():
-    rows = read_config_file(file_name)
-    for row in rows:
-        row["modified_at"] = utc_now()
-        # Nested values are stored as JSON strings.
-        for key, value in row.items():
-            if isinstance(value, (dict, list)):
-                row[key] = json.dumps(value)
-    write_control_table(table, rows, mode="overwrite")
-    print(f"{table}: seeded {len(rows)} rows")
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
 
-for table in STATE_TABLES:
+# CELL ********************
+
+for table, rows in {"source_control": SOURCES, "landingBronze_control": LANDING}.items():
+    stamped = [{**row, "is_active": True, "environment": environment, "modified_at": utc_now()} for row in rows]
+    write_control_table(table, stamped, mode="overwrite")
+    print(f"{table}: {len(stamped)} rows")
+
+for table in ["watermark_log", "audit_log", "api_call_log"]:
     write_control_table(table, [], mode="ignore")
     print(f"{table}: ready")
+
+for table in ["source_control", "landingBronze_control"]:
+    display(read_control_table(table))
 
 # METADATA ********************
 
