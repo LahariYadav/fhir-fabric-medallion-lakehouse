@@ -36,7 +36,7 @@ pipeline_run_id = ""
 
 # CELL ********************
 
-# MAGIC %run nb_utils
+%run nb_utils%run nb_utils
 
 # METADATA ********************
 

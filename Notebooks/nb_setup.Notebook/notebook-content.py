@@ -13,8 +13,7 @@
 
 # # nb_setup
 # Creates the control, state and log tables in `lh_process_control`.
-#
-# Before running, upload the repo's `config/*.json` files to `lh_process_control` under `Files/config/`.
+# # Before running, upload the repo's `config/*.json` files to `lh_process_control` under `Files/config/`.
 # Control tables are overwritten from those files on every run. State and log tables are only created if missing.
 
 # PARAMETERS CELL ********************
@@ -30,7 +29,7 @@ config_folder = "Files/config"
 
 # CELL ********************
 
-# MAGIC %run nb_utils
+%run nb_utils%run nb_utils
 
 # METADATA ********************
 
