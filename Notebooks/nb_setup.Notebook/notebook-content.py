@@ -30,7 +30,7 @@ environment = "dev"
 
 # CELL ********************
 
-# MAGIC %run nb_utils
+%run nb_utils
 
 # METADATA ********************
 
