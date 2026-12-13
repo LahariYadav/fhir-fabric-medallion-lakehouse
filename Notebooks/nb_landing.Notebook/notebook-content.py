@@ -129,33 +129,35 @@ def load_window(config, watermark):
     return window_start, window_end
 
 
-def ingest_endpoint(source, config, run_id):
+def ingest_endpoint(config, run_id):
     endpoint = config["endpoint"]
     response_format = config["response_format"]
     if response_format not in ("json", "xml"):
         raise ValueError(f"Unsupported response_format: {response_format}")
+    if config["auth_type"] != "none":
+        raise NotImplementedError(f"auth_type '{config['auth_type']}' is not supported yet")
 
-    with audit("landing", source["source_name"], endpoint, "nb_landing", run_id, pipeline_run_id) as record:
-        watermark = get_watermark(source["source_name"], endpoint, "landing", environment)
+    with audit("landing", config["landing_id"], endpoint, run_id, pipeline_run_id) as record:
+        watermark = get_watermark("landing", config["landing_id"])
         window_start, window_end = load_window(config, watermark)
         record["watermark_from"] = to_iso(window_start)
 
         column = config["watermark_column"]
         params = [(column, f"ge{to_iso(window_start)}"), (column, f"lt{to_iso(window_end)}")]
         params += list(json.loads(config["api_parameters"] or "{}").items())
-        url = config["url"] or f"{source['base_url'].rstrip('/')}/{endpoint}"
+        url = f"{config['base_url'].rstrip('/')}/{endpoint}"
 
         started = utc_now()
-        folder = (f"{lakehouse_path('bronze')}/Files/raw/{source['source_name']}/{started:%Y/%m/%d}/"
+        # Logged relative to the lakehouse; nb_bronze uses it to find the files.
+        folder = (f"Files/raw/{config['source_name']}/{started:%Y/%m/%d}/"
                   f"{endpoint}_{started:%Y%m%dT%H%M%S%f}Z")
         page_cap = int(max_pages) if str(max_pages).strip() else (config["max_pages"] or 0)
 
         calls = []
 
         def log_call(call_url, status_code, called_at, page, record_count=None, file_path=None):
-            calls.append({"run_id": run_id, "source": source["source_name"], "entity": endpoint,
-                          "page_number": page, "url": call_url, "params": json.dumps(params),
-                          "status_code": status_code, "called_at": called_at,
+            calls.append({"audit_id": record["audit_id"], "page_number": page, "url": call_url,
+                          "params": json.dumps(params), "status_code": status_code, "called_at": called_at,
                           "record_count": record_count, "response_file_path": file_path})
 
         session = requests.Session()
@@ -172,7 +174,7 @@ def ingest_endpoint(source, config, run_id):
                 count, next_url, page_newest = read_bundle(response.text, response_format)
 
                 file_path = f"{folder}/page_{page}.{response_format}"
-                notebookutils.fs.put(file_path, response.text, False)
+                notebookutils.fs.put(f"{lakehouse_path('bronze')}/{file_path}", response.text, False)
                 log_call(response.url, response.status_code, called_at, page, count, file_path)
 
                 total += count
@@ -199,7 +201,7 @@ def ingest_endpoint(source, config, run_id):
 
         # Never move the watermark backwards, or past a gap left by a backfill that starts after it.
         if watermark is None or (window_start <= parse_iso(watermark) < new_value):
-            set_watermark(source["source_name"], endpoint, "landing", environment, to_iso(new_value))
+            set_watermark("landing", config["landing_id"], to_iso(new_value))
         if truncated:
             print(f"{endpoint}: stopped at the {page_cap}-page cap; the next run continues from {to_iso(new_value)}")
 
@@ -212,23 +214,9 @@ def ingest_endpoint(source, config, run_id):
 
 # CELL ********************
 
-sources = [s for s in load_config("source_control", environment) if s["source_name"] == source_name]
-if len(sources) != 1:
-    raise ValueError(f"Expected one active source '{source_name}' in {environment}, found {len(sources)}")
-source = sources[0]
-if source["auth_type"] != "none":
-    raise NotImplementedError(f"auth_type '{source['auth_type']}' is not supported yet")
-
-endpoints = sorted(
-    (c for c in load_config("landingBronze_control", environment)
-     if c["source_id"] == source["source_id"] and (not entity or c["endpoint"] == entity)),
-    key=lambda c: c["load_order"])
-if not endpoints:
-    raise ValueError(f"No active endpoints for source '{source_name}' and entity '{entity}'")
-
 run_id = str(uuid.uuid4())
-for config in endpoints:
-    ingest_endpoint(source, config, run_id)
+for config in load_entities(source_name, environment, entity):
+    ingest_endpoint(config, run_id)
 
 # METADATA ********************
 
