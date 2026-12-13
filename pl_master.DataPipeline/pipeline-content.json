@@ -2,16 +2,7 @@
   "properties": {
     "activities": [
       {
-        "name": "nb_landing",
         "type": "TridentNotebook",
-        "dependsOn": [],
-        "policy": {
-          "timeout": "0.02:00:00",
-          "retry": 0,
-          "retryIntervalInSeconds": 30,
-          "secureOutput": false,
-          "secureInput": false
-        },
         "typeProperties": {
           "notebookId": "f48cc168-6fbf-8838-47f6-918f8c1a0183",
           "workspaceId": "00000000-0000-0000-0000-000000000000",
@@ -66,26 +57,19 @@
               "type": "string"
             }
           }
-        }
-      },
-      {
-        "name": "nb_bronze",
-        "type": "TridentNotebook",
-        "dependsOn": [
-          {
-            "activity": "nb_landing",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          }
-        ],
+        },
         "policy": {
           "timeout": "0.02:00:00",
           "retry": 0,
           "retryIntervalInSeconds": 30,
-          "secureOutput": false,
-          "secureInput": false
+          "secureInput": false,
+          "secureOutput": false
         },
+        "name": "nb_landing",
+        "dependsOn": []
+      },
+      {
+        "type": "TridentNotebook",
         "typeProperties": {
           "notebookId": "a354e44f-9906-47b9-801e-b61fb57babb2",
           "workspaceId": "00000000-0000-0000-0000-000000000000",
@@ -119,26 +103,26 @@
               "type": "string"
             }
           }
-        }
-      },
-      {
-        "name": "nb_silver",
-        "type": "TridentNotebook",
-        "dependsOn": [
-          {
-            "activity": "nb_bronze",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          }
-        ],
+        },
         "policy": {
           "timeout": "0.02:00:00",
           "retry": 0,
           "retryIntervalInSeconds": 30,
-          "secureOutput": false,
-          "secureInput": false
+          "secureInput": false,
+          "secureOutput": false
         },
+        "name": "nb_bronze",
+        "dependsOn": [
+          {
+            "activity": "nb_landing",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
         "typeProperties": {
           "notebookId": "063b414f-bd5a-4a07-b8a9-ab5897acb53d",
           "workspaceId": "00000000-0000-0000-0000-000000000000",
@@ -179,26 +163,26 @@
               "type": "string"
             }
           }
-        }
-      },
-      {
-        "name": "nb_gold",
-        "type": "TridentNotebook",
-        "dependsOn": [
-          {
-            "activity": "nb_silver",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          }
-        ],
+        },
         "policy": {
           "timeout": "0.02:00:00",
           "retry": 0,
           "retryIntervalInSeconds": 30,
-          "secureOutput": false,
-          "secureInput": false
+          "secureInput": false,
+          "secureOutput": false
         },
+        "name": "nb_silver",
+        "dependsOn": [
+          {
+            "activity": "nb_bronze",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
         "typeProperties": {
           "notebookId": "00c7be65-2dd7-43c9-9e70-422e60d89e54",
           "workspaceId": "00000000-0000-0000-0000-000000000000",
@@ -218,7 +202,23 @@
               "type": "string"
             }
           }
-        }
+        },
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "nb_gold",
+        "dependsOn": [
+          {
+            "activity": "nb_silver",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
       }
     ],
     "parameters": {
